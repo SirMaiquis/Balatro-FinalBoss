@@ -41,7 +41,7 @@ local function setup(o)
   _G.FinalBoss = {
     logic = require('src.logic'),
     config = {fx = o.fx ~= false},
-    util = {log = function() ctx.logs = ctx.logs + 1 end},
+    util = {log = function() ctx.logs = ctx.logs + 1 end, window = function() return {x = -1, y = -1, w = 22, h = 13} end},
     avatar = {poke = function(blind, r, pitch) ctx.pokes[#ctx.pokes + 1] = {blind = blind, r = r, pitch = pitch} end},
     fx = {play = function(name, blind, amount)
       if FinalBoss.config.fx then ctx.plays[#ctx.plays + 1] = {name, amount} end

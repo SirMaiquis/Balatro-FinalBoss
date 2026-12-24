@@ -5,6 +5,7 @@ H.W, H.H = 3.0, 0.28
 H.GHOST_HOLD, H.GHOST_DRAIN = 0.4, 0.35
 H.DARKEN = {[0] = 0, [1] = 0.2, [2] = 0.4}
 H.ui = nil
+H.name = '' -- the boss's name over the bar
 H.view = {text = '', frac = 1, ghost = 1, phase = ''} -- read by the bar nodes every frame
 H.ghost_from, H.ghost_until, H.flash_until, H.stage = 1, 0, 0, 0
 H.heal_until = 0 -- REAL time the heal refill ends (the trail waits for it)
@@ -18,26 +19,30 @@ local function now() return FinalBoss.util.now() end
 --- One bar row on vanilla progress_bar nodes (pixel-stepped rounded rects, like the profile
 --- progress bars). The nodes keep references to H.view and the colour tables, so values and
 --- colours are mutated in place. Padding 0 keeps the nested fill exactly over its parent.
-local function bar_row()
+local function bar_row(w)
   return {n = G.UIT.R, config = {align = 'cm', padding = 0.03}, nodes = {
-    {n = G.UIT.C, config = {align = 'cl', padding = 0, minw = H.W, minh = H.H, r = 0.1, res = 0.6, colour = G.C.BLACK, emboss = 0.05,
+    {n = G.UIT.C, config = {align = 'cl', padding = 0, minw = w, minh = H.H, r = 0.1, res = 0.6, colour = G.C.BLACK, emboss = 0.05,
       progress_bar = {max = 1, ref_table = H.view, ref_value = 'ghost', empty_col = G.C.BLACK, filled_col = H.trail_col}},
       nodes = {
-        {n = G.UIT.C, config = {align = 'cl', padding = 0, minw = H.W, minh = H.H, r = 0.1, res = 0.6, colour = G.C.BLACK, -- alpha > 0.01 or draw_self skips it
+        {n = G.UIT.C, config = {align = 'cl', padding = 0, minw = w, minh = H.H, r = 0.1, res = 0.6, colour = G.C.BLACK, -- alpha > 0.01 or draw_self skips it
           progress_bar = {max = 1, ref_table = H.view, ref_value = 'frac', empty_col = G.C.CLEAR, filled_col = H.fill_col}},
           nodes = {}},
       }},
   }}
 end
 
-local function text_ui(avatar, name)
+local function text_ui(avatar)
+  -- Portrait: no wider than the gap between the cards the avatar stands in; longer texts shrink to it.
+  local free = FinalBoss.avatar.free_w
+  local w = free and math.min(H.W, free - 0.4) or H.W
+  local maxw = free and w or nil
   return UIBox{
     definition = {n = G.UIT.ROOT, config = {align = 'cm', colour = G.C.CLEAR, padding = 0.02}, nodes = {
-      {n = G.UIT.R, config = {align = 'cm'}, nodes = {
-        {n = G.UIT.T, config = {text = name, scale = 0.32, colour = G.C.WHITE, shadow = true}},
+      {n = G.UIT.R, config = {align = 'cm', maxw = maxw}, nodes = {
+        {n = G.UIT.T, config = {text = H.name, scale = 0.32, colour = G.C.WHITE, shadow = true}},
         {n = G.UIT.T, config = {ref_table = H.view, ref_value = 'phase', scale = 0.32, colour = G.C.GOLD, shadow = true}}}},
-      bar_row(),
-      {n = G.UIT.R, config = {align = 'cm'}, nodes = {
+      bar_row(w),
+      {n = G.UIT.R, config = {align = 'cm', maxw = maxw}, nodes = {
         {n = G.UIT.T, config = {ref_table = H.view, ref_value = 'text', scale = 0.28, colour = G.C.WHITE, shadow = true}}}},
     }},
     config = {major = avatar, align = 'bm', offset = {x = 0, y = 0.05}, bond = 'Weak', r_bond = 'Weak',
@@ -61,7 +66,16 @@ function H.create(avatar, blind, total, required)
   H.fill_col, H.trail_col = {1, 0, 0, 1}, {1, 1, 1, 0.85} -- fresh tables: the nodes keep these references
   H.update(total, required, true) -- first: the first layout must see the real text
   -- Normal UIBox pass (no attention_text): drawn before card areas, so cards stay over the bar.
-  H.ui = text_ui(avatar, blind.loc_name or (blind.config.blind and blind.config.blind.name) or '')
+  H.name = blind.loc_name or (blind.config.blind and blind.config.blind.name) or ''
+  H.ui = text_ui(avatar)
+end
+
+--- The room for the bar changed (avatar.tick): a new box, on the same live values.
+function H.refit()
+  local anchor = FinalBoss.avatar.anchor()
+  if not (H.ui and anchor) then return end
+  H.ui:remove()
+  H.ui = text_ui(anchor)
 end
 
 function H.update(total, required, instant)
@@ -88,16 +102,24 @@ end
 function H.damage(delta, size)
   local anchor = FinalBoss.avatar.anchor()
   if not anchor or not delta or delta <= 0 then return end
-  attention_text{
+  local portrait = FinalBoss.util.portrait() -- the bubble is above the chip there: the number goes over it
+  local text = {
     text = '-' .. number_format(delta),
     scale = (size == 'big' and 1.6) or (size == 'weak' and 0.6) or 1.0,
     hold = 0.9,
     major = anchor,
-    align = 'tm',
-    offset = {x = 0, y = -0.3},
+    align = portrait and 'cm' or 'tm',
+    offset = {x = 0, y = portrait and 0 or -0.3},
     colour = (size == 'weak') and G.C.UI.TEXT_INACTIVE or G.C.RED,
     silent = true,
   }
+  attention_text(text)
+  if portrait then -- a chip by the window's edge: attention_text builds its box (text.AT) in an event
+    G.E_MANAGER:add_event(Event({blocking = false, blockable = false, func = function()
+      if text.AT then FinalBoss.util.guard('damage', FinalBoss.util.keep_inside, text.AT) end
+      return true
+    end}))
+  end
   if size == 'big' and not G.SETTINGS.reduced_motion then G.ROOM.jiggle = G.ROOM.jiggle + 2 end
 end
 

@@ -28,19 +28,31 @@ local function later(delay, fn)
     blockable = false, func = function() FinalBoss.util.guard('cinematic_cleanup', fn); return true end}))
 end
 
+--- Height of the bars and their offsets on screen, top and bottom. They stand right outside the room.
+--- On a portrait table the room starts under the phone's camera and ends below the window: the top bar
+--- reaches the window's edge, and the bottom one comes up to show as much as the top one.
+local function bar_places()
+  if not FinalBoss.util.portrait() then return C.BAR_H, 0, 0 end
+  local win, RA = FinalBoss.util.window(), G.ROOM_ATTACH.T
+  return math.max(C.BAR_H, -win.y + 0.2), -RA.y, win.y + win.h + win.y - RA.y - RA.h
+end
+
 local function make_bar(top)
+  local h, up, down = bar_places()
   return UIBox{
     definition = {n = G.UIT.ROOT, config = {align = 'cm', colour = G.C.BLACK, minw = G.ROOM.T.w + 4,
-      minh = C.BAR_H, r = 0}, nodes = {}},
+      minh = h, r = 0}, nodes = {}},
     config = {major = G.ROOM_ATTACH, align = top and 'tm' or 'bm',
-      offset = {x = 0, y = top and -C.BAR_H or C.BAR_H}, bond = 'Weak', can_collide = false},
+      offset = {x = 0, y = top and up - h or down + h}, bond = 'Weak', can_collide = false},
   }
 end
 
 local function place_bars(bars, visible)
+  local h, up, down = bar_places()
   for side, box in pairs(bars) do
-    local hidden = (side == 'top') and -C.BAR_H or C.BAR_H
-    box.alignment.offset = {x = 0, y = visible and 0 or hidden}
+    local shown, hidden = up, up - h
+    if side ~= 'top' then shown, hidden = down, down + h end
+    box.alignment.offset = {x = 0, y = visible and shown or hidden}
     if reduced() then box:align_to_major(); box:hard_set_VT() end -- T follows the offset next frame otherwise
   end
 end
@@ -69,9 +81,10 @@ local function show_title(blind)
   -- 1.1: against the profile's nemesis the band reads NEMESIS (hidden with Boss memory off).
   local enc = G.GAME and G.GAME.FinalBoss and G.GAME.FinalBoss.encounter
   local title_key = (enc and enc.nemesis and FinalBoss.config.memory) and 'fb_nemesis_title' or 'fb_showdown_title'
-  local sub = DynaText({string = {localize(title_key)},
+  local maxw = FinalBoss.util.window().w - 1 -- long names on a narrow screen
+  local sub = DynaText({string = {localize(title_key)}, maxw = maxw,
     colours = {G.C.WHITE}, scale = 0.6, shadow = true, pop_in = 0, pop_in_rate = 4, silent = true})
-  local big = DynaText({string = {name}, colours = {c}, scale = 1.4,
+  local big = DynaText({string = {name}, maxw = maxw, colours = {c}, scale = 1.4,
     shadow = true, bump = true, pop_in = 0.2, pop_in_rate = 3, silent = true})
   C.title = UIBox{
     definition = {n = G.UIT.ROOT, config = {align = 'cm', colour = band, minw = G.ROOM.T.w + 4, padding = 0.15, r = 0},

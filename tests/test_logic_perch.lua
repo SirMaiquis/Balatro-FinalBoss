@@ -85,6 +85,32 @@ T['perch_rect: clamped into the room'] = function()
   assert(r.x + r.w <= 20.5 + 1e-9, 'clamped right: ' .. fmt(r))
 end
 
+-- Portrait tables as measured in Balatro Portrait Mobile: name, room and window width, the HUD's bottom,
+-- then deck, consumables and jokers.
+local PORTRAIT = {
+  {'classic, phone', 11.6, 6.24, rect(2.45, 7.79, 4.71, 10.4), rect(6.11, 7.79, 10.82, 10.4), rect(0.78, 11, 10.82, 13.61)},
+  {'one-thumb, phone', 11.6, 5.21, rect(0.25, 5.96, 2.5, 8.57), rect(6.64, 5.96, 11.35, 8.57), rect(0.25, 9.72, 11.35, 12.34)},
+  {'focus, phone', 11.6, 7.41, rect(0.25, 8.16, 2.5, 10.77), rect(6.64, 8.16, 11.35, 10.77), rect(0.25, 11.92, 11.35, 14.54)},
+  {'classic, tablet', 14, 6.34, rect(3.65, 6.79, 5.91, 9.41), rect(7.31, 6.79, 12.02, 9.41), rect(1.98, 10.01, 12.02, 12.62)},
+  {'one-thumb, tablet', 14, 5.21, rect(1.3, 5.31, 3.55, 7.92), rect(7.99, 5.31, 12.7, 7.92), rect(1.3, 8.42, 12.7, 11.04)},
+  {'one-thumb, left hand', 11.6, 5.21, rect(9.1, 5.96, 11.35, 8.57), rect(0.25, 5.96, 4.96, 8.57), rect(0.25, 9.72, 11.35, 12.34)},
+}
+
+T['shelf_rect: on a portrait table the avatar and its HP box are clear of every card and the HUD'] = function()
+  for _, t in ipairs(PORTRAIT) do
+    local name, w, hud, deck, cons, jok = unpack(t)
+    local r = logic.shelf_rect({deck = deck, consumeables = cons, jokers = jok, room = {x = 0, y = -0.9, w = w, h = 25}}, S, 0.98)
+    assert(r.w >= S, name .. ': too narrow: ' .. fmt(r))
+    assert(r.x >= 0 and r.x + r.w <= w, name .. ': leaves the window: ' .. fmt(r))
+    assert(r.y >= hud - 0.05, name .. ': on the HUD: ' .. fmt(r))
+    for _, a in ipairs({deck, cons, jok}) do assert(not overlaps(r, a), name .. ': on cards: ' .. fmt(r)) end
+  end
+end
+
+T['shelf_rect: nil without the cards it stands between'] = function()
+  assert(logic.shelf_rect({deck = AREAS.deck, jokers = AREAS.jokers}, S, 1) == nil)
+end
+
 T['perch_rect: unknown perch or missing area is nil'] = function()
   assert(logic.perch_rect(5, AREAS, S, 1, BOX_W) == nil, 'perch 5')
   assert(logic.perch_rect(1, {}, S, 1, BOX_W) == nil, 'no play area')

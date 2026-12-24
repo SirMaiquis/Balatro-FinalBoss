@@ -787,6 +787,7 @@ function Dir.tick(dt)
   FinalBoss.observe.idle_tick() -- 1.2 idle taunts (a few field reads per frame)
   FinalBoss.observe.fear_tick() -- 1.3 the live fear scale (a few field reads while a hand scores)
   FinalBoss.poke.tick() -- 1.2 poke and grab the boss chip
+  FinalBoss.dialogue.tick() -- the bubble stays inside the window
   if not (Dir.pending or A.active() or V.exists() or H.exists()) then return end
   if Dir.pending then check_pending() end
   V.tick(dt)

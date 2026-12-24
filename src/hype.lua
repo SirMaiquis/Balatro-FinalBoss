@@ -85,7 +85,7 @@ local function show_text(kind, blind)
   for i, c in ipairs(fading) do base[i] = c[4] end
   -- As attention_text builds its DynaText; reduced motion: no pop in, float or pulse; same hold, then
   -- removed at once (no fade).
-  local text = DynaText({string = text_of(kind), scale = H.SCALE, maxw = H.MAXW, colours = {colour},
+  local text = DynaText({string = text_of(kind), scale = H.SCALE, maxw = math.min(H.MAXW, FinalBoss.util.window().w - 1), colours = {colour},
     shadow = true, silent = true, text_outline = outline, text_outline_scale = H.OUTLINE_SCALE,
     float = (not still) or nil, pop_in = (not still) and 0 or nil, pop_in_rate = (not still) and 6 or nil})
   local box = UIBox{

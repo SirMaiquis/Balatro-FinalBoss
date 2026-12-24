@@ -161,16 +161,10 @@ end
 
 local function real_now() return G.TIMERS.REAL end
 
---- The window's edges in room units: left, top, right, bottom (main.lua sizes G.ROOM inside it).
+--- The window's edges in room units: left, top, right, bottom.
 local function screen_bounds()
-  local R = G.ROOM and G.ROOM.T
-  local s = (G.TILESIZE or 0) * (G.TILESCALE or 0)
-  local ok, w, h = pcall(function() return love.graphics.getDimensions() end)
-  if R and ok and type(w) == 'number' and type(h) == 'number' and s > 0 then
-    return -R.x, -R.y, w / s - R.x, h / s - R.y
-  end
-  local rw, rh = (R and R.w) or 20, (R and R.h) or 11.5
-  return -1, -1, rw + 1, rh + 1
+  local win = FinalBoss.util.window()
+  return win.x, win.y, win.x + win.w, win.y + win.h
 end
 
 --- The edge of bounds {left, top, right, bottom} nearest the rect (x, y, w, h) and the spot past it

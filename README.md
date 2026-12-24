@@ -452,6 +452,7 @@ Rules:
 
 ## Compatibility
 
+- Portrait builds of Balatro for phones: speech bubbles stay on the screen, and the regular bosses' hang under the HUD instead of over its numbers. The showdown avatar has one spot there, in the gap beside the deck, because cards fill the rest of the table. The game's own landscape table looks as before.
 - Big-number scores (Talisman, Amulet) are converted to plain numbers before FinalBoss compares them, and whether a hand won is checked with the game's own numbers. A score FinalBoss cannot read gets no weak, big-hand or fear line. Custom scoring formulas (Steamodded's scoring calculations) are followed for the live fear scale. These paths have not been tested with those mods installed.
 - FinalBoss ships one Lovely patch (`lovely/timescale.toml`) for the finale's slow motion; if a game update changes its target line, the finale simply runs at normal speed.
 - Boss moves observe `Blind:set_blind`, `press_play`, `modify_hand`, `debuff_hand`, `stay_flipped`, `drawn_to_hand`, `disable` and `wiggle`, and `G.FUNCS.draw_from_deck_to_hand`, by wrapping them: the original always runs first and its results are returned unchanged. A mod that replaces one of these instead of wrapping it loses the moves tied to it.
