@@ -26,6 +26,8 @@ V.RED = {1, 0.15, 0.1, 0.8}
 V.obj = nil
 V.hud_blind = nil -- the blind whose HUD chip is dissolved while the avatar is out
 V.perch = V.RINGSIDE
+V.free_w = nil -- portrait: the width free at the perch (the HP bar must fit in it)
+V.table_at = {} -- where the table was at the last go_to (table_moved)
 V.next_roam = 0
 V.scoring = false -- parked at ringside while a played hand resolves
 V.talking = false
@@ -47,6 +49,7 @@ V.roar_start, V.roar_until = 0, 0 -- REAL-time window of the phase roar
 
 local function now() return FinalBoss.util.now() end
 local function reduced() return G.SETTINGS.reduced_motion end
+local function portrait() return FinalBoss.util.portrait() end
 
 --- Flash the chip for `duration` seconds (white unless a colour is given).
 local function flash(o, duration, colour)
@@ -224,17 +227,32 @@ end
 local function perch_xy(i)
   local S = V.SIZE
   local bw, bh = hp_box()
-  local r = FinalBoss.logic.perch_rect(i, {play = area(G.play), jokers = area(G.jokers),
+  local areas = {play = area(G.play), jokers = area(G.jokers),
     consumeables = area(G.consumeables), deck = area(G.deck), hand = area(G.hand),
-    room = {x = -V.ROOM_MARGIN, y = 0, w = G.ROOM.T.w + 2 * V.ROOM_MARGIN, h = G.ROOM.T.h}}, S, bh, bw)
+    room = {x = -V.ROOM_MARGIN, y = 0, w = G.ROOM.T.w + 2 * V.ROOM_MARGIN, h = G.ROOM.T.h}}
+  local r
+  if portrait() then
+    areas.room = FinalBoss.util.window()
+    r = FinalBoss.logic.shelf_rect(areas, S, bh)
+  else r = FinalBoss.logic.perch_rect(i, areas, S, bh, bw) end
+  V.free_w = r and portrait() and r.w or nil
   if r then return r.x + (r.w - S) / 2, r.y end
   return math.max(0, math.min(G.ROOM.T.w * 0.72, G.ROOM.T.w - S)), G.ROOM.T.h * 0.35
+end
+
+--- The table changed under the avatar: a portrait build has several layouts, switched in the options.
+local function table_moved()
+  local at, room, jok, deck = V.table_at, G.ROOM.T.w, G.jokers and G.jokers.T.y, G.deck and G.deck.T.x
+  if at[1] == room and at[2] == jok and at[3] == deck then return false end
+  at[1], at[2], at[3] = room, jok, deck
+  return true
 end
 
 local function go_to(i, instant)
   local o = V.obj
   if not o or V.gloating then return end -- game over: the chip belongs beside the panel
   V.perch = i
+  table_moved() -- this is where the table is now
   o.T.x, o.T.y = perch_xy(i)
   if instant then o:hard_set_VT() end
   -- The avatar bubble follows the avatar (Weak bond): keep it on the inner side after a move.
@@ -288,6 +306,13 @@ function V.position()
   if not V.obj then return nil end
   local T = V.obj.T
   return T.x, T.y, T.w, T.h
+end
+
+--- Where the avatar's bubble hangs: on its inner side; above it on a portrait table, where a line is
+--- wider than the room beside the chip.
+function V.bubble_align()
+  if portrait() then return 'tm' end
+  return V.side() == 'right' and 'cl' or 'cr'
 end
 
 --- Whether an overlay is vanilla's game-over screen (create_UIBox_game_over has 'jimbo_spot').
@@ -369,8 +394,10 @@ end
 
 --- 1.4: where a line on the gloating chip hangs: above it when the chip sits right of the panel (to
 --- its left would cover the panel), to its left when gloat_rect put it above the panel (near the top
---- edge, no room above).
+--- edge, no room above). Portrait: the panel is above the chip and Jimbo beside it, so under it, to the
+--- window's edge (dialogue.tick keeps it inside).
 function V.gloat_align()
+  if portrait() then return 'br' end
   local o, g = V.obj, V.gloating
   local T = o and g and game_over_panel(g.menu)
   if T and o.T.x < T.x + T.w then return 'cl' end
@@ -448,10 +475,15 @@ function V.tick(dt)
   if not V.obj then return end
   if V.gloating then return gloat_tick() end
   if V.fading then return end
+  if table_moved() then
+    go_to(V.perch, reduced())
+    FinalBoss.hpbar.refit()
+  end
   if reduced() then -- no roaming: live at ringside (snap there if the setting changed mid-fight)
     if V.perch ~= V.RINGSIDE then go_to(V.RINGSIDE, true); V.snap() end -- snap: sprite too
     return
   end
+  if portrait() then return end -- one perch, clear of the played cards too (logic.shelf_rect)
   -- Played cards fill the play area: park at ringside until the hand resolves. The bubble follows
   -- the avatar, so this move also happens mid-line.
   if G.STATES and G.STATE == G.STATES.HAND_PLAYED then
@@ -470,14 +502,21 @@ function V.tick(dt)
   end
 end
 
+--- Knock the avatar sideways: outwards, or inwards on a portrait table, where it can stand at the
+--- window's edge.
+local function knock(o, by)
+  local dir = V.side() == 'right' and 1 or -1
+  o.T.x = o.T.x + (portrait() and -dir or dir) * by
+  FinalBoss.dialogue.follow_avatar()
+end
+
 function V.hit(size)
   local o = V.obj
   if not o then return end
   flash(o, 0.15)
   o:juice_up(size == 'big' and 0.6 or (size == 'weak' and 0.25 or 0.4), 0.15)
   if reduced() or size == 'weak' then return end -- a weak hit is a soft flinch: no knockback
-  local dir = V.side() == 'right' and 1 or -1
-  o.T.x = o.T.x + dir * V.KNOCKBACK * (size == 'big' and 1.6 or 1)
+  knock(o, V.KNOCKBACK * (size == 'big' and 1.6 or 1))
   local perch = V.perch
   after(0.3, function() if V.obj == o and V.perch == perch then go_to(perch, false) end end)
 end
@@ -651,7 +690,7 @@ function V.poke(blind, r, pitch)
     end
     if r.recoil and not V.grabbed then -- knocked back like a hit, then home
       local perch = V.perch
-      o.T.x = o.T.x + (V.side() == 'right' and 1 or -1) * r.recoil
+      knock(o, r.recoil)
       after(0.3, function() if V.obj == o and V.perch == perch then go_to(perch, false) end end)
     end
     V.next_roam = math.max(V.next_roam, now() + 1) -- no glide away mid-reaction

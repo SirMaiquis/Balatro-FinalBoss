@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+- Portrait builds of Balatro for phones (a table taller than wide): speech bubbles, big texts and damage numbers no longer leave the screen, the showdown avatar and its HP bar stand beside the deck instead of on your cards, the letterbox bars no longer cover the HUD, and on the game-over screen a boss's line no longer covers its chip. The table is recognised by its shape, and the avatar moves along when the layout is switched during a fight.
+- Speech bubbles stay inside the window on every screen.
+
 ## 1.4.0
 
 Bosses react to the moment.

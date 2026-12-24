@@ -97,6 +97,7 @@ local function setup(opts)
     logic = L,
     config = {dialogue = opts.dialogue ~= false, fx = opts.fx ~= false, min_ante = opts.min_ante or 1},
     util = {guard = function(_, fn, ...) return pcall(fn, ...) end, log = function() ctx.logs = ctx.logs + 1 end,
+      window = require('src.util').window,
       state = function() G.GAME.FinalBoss = G.GAME.FinalBoss or {}; return G.GAME.FinalBoss end},
     director = {enabled = function() return not G.GAME.FinalBoss.disabled_for_run end},
     registry = {

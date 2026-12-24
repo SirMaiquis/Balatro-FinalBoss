@@ -58,8 +58,9 @@ function D.show(blind, key, vars, pitch, opts)
   local late_host = opts and opts.late
   local host = late_host and blind or host_for(blind)
   local on_avatar = (not late_host) and host ~= blind
-  local late = on_avatar or (late_host and true or false)
-  local align = on_avatar and ((FinalBoss.avatar.side() == 'right') and 'cl' or 'cr') or 'bm'
+  -- Portrait: the bubble goes under the HUD (D.tick), over the deck, so it is always drawn late.
+  local late = on_avatar or (late_host and true or false) or FinalBoss.util.portrait()
+  local align = on_avatar and FinalBoss.avatar.bubble_align() or 'bm'
   if on_avatar and opts and opts.popup and FinalBoss.avatar.gloat_align then align = FinalBoss.avatar.gloat_align() end
   local loc_vars = {quip = true}
   for i, v in ipairs(vars or {}) do loc_vars[i] = v end
@@ -68,7 +69,7 @@ function D.show(blind, key, vars, pitch, opts)
   local bubble = UIBox{definition = G.UIDEF.speech_bubble(key, loc_vars),
     -- can_collide = false: clicks go through the bubble to the chip under it (a run of pokes, the
     -- intro's chip skip); its UIElements only collide when their UIBox does (engine/ui.lua:957-962).
-    config = {align = align, offset = {x = 0, y = 0}, parent = (not late) and host or nil,
+    config = {align = align, offset = {x = 0, y = 0}, parent = (not late) and host or nil, major = host,
       can_collide = false, instance_type = (late and opts and opts.popup) and 'POPUP' or nil}}
   bubble:set_role{role_type = 'Minor', xy_bond = 'Weak', r_bond = 'Strong', major = host}
   bubble.states.visible = false -- shown once aligned (timer below)
@@ -79,6 +80,7 @@ function D.show(blind, key, vars, pitch, opts)
     host.children.fb_bubble = bubble
   end
   D.host = host
+  D.tick()
   if on_avatar then FinalBoss.avatar.set_talking(true) end
   after(0.1, function()
     local current = late and D.avatar_bubble or host.children.fb_bubble
@@ -90,13 +92,28 @@ function D.show(blind, key, vars, pitch, opts)
   babble(host, 5, pitch)
 end
 
+--- Per frame (Dir.tick): the bubble stays inside the window, wherever its host is. On a portrait table
+--- the HUD is on top, as wide as the window, and a bubble right under the chip covers the numbers: it
+--- goes under the whole HUD.
+function D.tick()
+  local host = D.host
+  local b = D.avatar_bubble or (host and host.children and host.children.fb_bubble)
+  if not (host and b) then return end
+  local hud, dy = G.HUD and G.HUD.T, 0
+  if hud and host == (G.GAME and G.GAME.blind) and FinalBoss.util.portrait() then
+    dy = math.max(0, hud.y + hud.h - host.T.y - host.T.h)
+  end
+  FinalBoss.util.keep_inside(b, dy)
+end
+
 --- The avatar moved (e.g. to ringside mid-line): the bubble follows it through its Weak bond, so
---- only its side needs updating, or a bubble on the outer side would leave the screen.
+--- only its side and its place in the window need updating, before both are drawn.
 function D.follow_avatar()
   local b = D.avatar_bubble
-  if not b or not FinalBoss.avatar then return end
-  local want = (FinalBoss.avatar.side() == 'right') and 'cl' or 'cr'
+  if not b or not FinalBoss.avatar or D.host ~= FinalBoss.avatar.anchor() then return end
+  local want = FinalBoss.avatar.bubble_align()
   if b.alignment.type ~= want then b:set_alignment({type = want}) end
+  D.tick()
 end
 
 --- The text of a quip key in the current language (the lines speech_bubble shows,

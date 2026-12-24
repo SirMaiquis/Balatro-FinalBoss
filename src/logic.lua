@@ -366,6 +366,7 @@ end
 --- 2 left-middle, 3 upper-centre band, 4 upper band under the consumables (2-4 idle only).
 logic.PERCH_RINGSIDE = 1
 logic.PERCH_GAP = 0.35 -- below the joker row for the upper-band perches
+logic.SHELF_GAP = 0.1 -- above the joker row on a portrait table
 
 function logic.perch_rect(i, areas, S, box_h, box_w)
   local play, jok, cons = areas.play, areas.jokers, areas.consumeables
@@ -389,6 +390,22 @@ function logic.perch_rect(i, areas, S, box_h, box_w)
     y = math.max(room.y, math.min(y, room.y + room.h - h))
   end
   return {x = rx, y = y, w = w, h = h}
+end
+
+--- The one perch of a portrait table (U.portrait). Cards fill its whole width there, except in the row
+--- of the deck and the consumables: the widest gap in that row, down on the jokers, so a bubble fits
+--- above the chip. w is the gap's: the HP box must not be wider. areas.room: the window.
+function logic.shelf_rect(areas, S, box_h)
+  local deck, cons, jok, room = areas.deck, areas.consumeables, areas.jokers, areas.room
+  if not (deck and cons and jok and room) then return nil end
+  local first, second = deck, cons
+  if cons.x < deck.x then first, second = cons, deck end
+  local best
+  for _, gap in ipairs({{room.x, first.x}, {first.x + first.w, second.x}, {second.x + second.w, room.x + room.w}}) do
+    if not best or gap[2] - gap[1] > best[2] - best[1] then best = gap end
+  end
+  local h = S + (box_h or 0)
+  return {x = best[1], y = jok.y - logic.SHELF_GAP - h, w = best[2] - best[1], h = h}
 end
 
 --- Whether a scored hand has visibly landed (so the boss may react without spoiling it).
